@@ -1,0 +1,8 @@
+bin/
+obj/
+publish/
+graft/
+.vs/
+*.user
+*.bak
+overlay_errors.log
