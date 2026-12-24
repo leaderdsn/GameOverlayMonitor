@@ -24,17 +24,17 @@ try {
     }
     $extensionArgs = foreach ($extension in $extensions) { '-ext'; $extension }
 
-    $publish = Join-Path $PSScriptRoot 'publish'
-    dotnet publish $project -c Release -o $publish
-    if ($LASTEXITCODE -ne 0) { throw 'App publish failed.' }
-
     $dist = Join-Path $PSScriptRoot 'dist'
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
-    $app = Join-Path $publish 'GameOverlayMonitor.exe'
     $icon = Join-Path $PSScriptRoot 'app.ico'
     $artwork = Join-Path $PSScriptRoot 'installer/overclock.bmp'
     foreach ($culture in 'ru-ru', 'en-us') {
         $language = $culture.Substring(0, 2)
+        $publish = Join-Path $PSScriptRoot "publish/setup/$language"
+        dotnet publish $project -c Release -o $publish "-p:OverlayLanguage=$culture" `
+            "-p:IntermediateOutputPath=obj/setup/$language/"
+        if ($LASTEXITCODE -ne 0) { throw "App publish failed ($culture)." }
+        $app = Join-Path $publish 'GameOverlayMonitor.exe'
         $msi = Join-Path $dist "GameOverlayMonitor-$version-win-x64-$language.msi"
         dotnet tool run wix build 'installer/GameOverlayMonitor.wxs' 'installer/SetupUI.wxs' -arch x64 @extensionArgs `
             -culture $culture -loc "installer/$culture.wxl" -d "SetupCulture=$culture" `

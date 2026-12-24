@@ -11,7 +11,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>GameOverlayMonitor</AssemblyName>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
+    <OverlayLanguage Condition="'$(OverlayLanguage)' == ''">ru-ru</OverlayLanguage>
     <RootNamespace>GameOverlayMonitor</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
@@ -22,6 +23,10 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="OverlayLanguage" Value="$(OverlayLanguage)" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Датчики CPU/GPU (температуры, частоты, ватты) -->

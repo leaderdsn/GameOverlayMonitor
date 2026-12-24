@@ -28,6 +28,7 @@ using WinForms = System.Windows.Forms;
 using Drawing = System.Drawing;
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Session;
+using static GameOverlayMonitor.UiLanguage;
 
 namespace GameOverlayMonitor
 {
@@ -82,6 +83,7 @@ namespace GameOverlayMonitor
         [STAThread]
         static void Main(string[] args)
         {
+            Initialize();
             if (args is ["--install-pawnio"])
             {
                 PawnIoSetup.Run();
@@ -713,7 +715,7 @@ namespace GameOverlayMonitor
         public bool ShowWithoutGame { get; set; }
         public bool StateColors { get; set; } = true;     // цвет значений по состоянию: зелёный / жёлтый / красный
         public bool Compact { get; set; }                 // минимальный режим: только самое основное
-        public string Title { get; set; } = "Мониторинг";
+        public string? Title { get; set; } // null = стандартный заголовок на языке приложения
         public string Subtitle { get; set; } = "";
         public string LogoPath { get; set; } = "";       // картинка справа в шапке (копируется в папку настроек)
         public double LogoHeight { get; set; } = 64;
@@ -750,14 +752,14 @@ namespace GameOverlayMonitor
         // Названия блоков и строк для окна настроек
         public static readonly Dictionary<string, string> Names = new()
         {
-            ["header"] = "Шапка (заголовок и логотип)",
-            ["gpu"] = "Видеокарта", ["cpu"] = "Процессор", ["ram"] = "ОЗУ", ["fps"] = "FPS",
-            ["gpu.load"] = "Загрузка", ["gpu.temp"] = "Температура", ["gpu.clock"] = "Частота",
-            ["gpu.mem"] = "Память GPU", ["gpu.power"] = "Потребление", ["gpu.vram"] = "Видеопамять",
-            ["cpu.load"] = "Загрузка", ["cpu.temp"] = "Температура", ["cpu.clock"] = "Частота", ["cpu.power"] = "Потребление",
-            ["ram.used"] = "Использовано", ["ram.load"] = "Загрузка", ["ram.speed"] = "Скорость",
-            ["fps.value"] = "FPS (крупно)", ["fps.stats"] = "AVG / 1% Low / 0.1% Low / время кадра", ["fps.window"] = "Окно игры",
-            [FrameTimeId] = "График Frametime",
+            ["header"] = L("Шапка (заголовок и логотип)", "Header (title and logo)"),
+            ["gpu"] = L("Видеокарта", "Graphics card"), ["cpu"] = L("Процессор", "Processor"), ["ram"] = L("ОЗУ", "RAM"), ["fps"] = "FPS",
+            ["gpu.load"] = L("Загрузка", "Usage"), ["gpu.temp"] = L("Температура", "Temperature"), ["gpu.clock"] = L("Частота", "Core clock"),
+            ["gpu.mem"] = L("Память GPU", "Memory clock"), ["gpu.power"] = L("Потребление", "Power"), ["gpu.vram"] = L("Видеопамять", "VRAM"),
+            ["cpu.load"] = L("Загрузка", "Usage"), ["cpu.temp"] = L("Температура", "Temperature"), ["cpu.clock"] = L("Частота", "Clock"), ["cpu.power"] = L("Потребление", "Power"),
+            ["ram.used"] = L("Использовано", "Used"), ["ram.load"] = L("Загрузка", "Usage"), ["ram.speed"] = L("Скорость", "Speed"),
+            ["fps.value"] = L("FPS (крупно)", "FPS (large)"), ["fps.stats"] = L("AVG / 1% Low / 0.1% Low / время кадра", "AVG / 1% Low / 0.1% Low / frame time"),
+            ["fps.window"] = L("Окно игры", "Game window"), [FrameTimeId] = L("График Frametime", "Frametime graph"),
         };
 
         public static OverlaySettings Defaults()
@@ -797,7 +799,9 @@ namespace GameOverlayMonitor
             s.LogoHeight = Math.Clamp(s.LogoHeight, 20, 200);
             s.BackgroundAlpha = Math.Clamp(s.BackgroundAlpha, 0, 255);
             s.ColorGood ??= "#3BFF5A"; s.ColorMid ??= "#FFD83A"; s.ColorBad ??= "#FF4A4A";
-            s.Title ??= ""; s.Subtitle ??= ""; s.LogoPath ??= "";
+            // В старых настройках стандартный русский заголовок сохранялся как обычная строка.
+            if (s.Title == "Мониторинг") s.Title = null;
+            s.Subtitle ??= ""; s.LogoPath ??= "";
         }
 
         public static OverlaySettings Load()
@@ -843,7 +847,7 @@ namespace GameOverlayMonitor
     sealed class FrameTimeGraph : FrameworkElement
     {
         public const int ScaleMs = 50;
-        const double GuideMs = 1000.0 / 60;
+        public const double GuideMs = 1000.0 / 60;
         readonly Brush _barBrush;
         readonly Pen _guide;
         public readonly double[] Samples = new double[FrameTimeHistory.BucketCount];
@@ -876,7 +880,7 @@ namespace GameOverlayMonitor
     // ---------------------- Окно-оверлей ----------------------
     sealed class OverlayWindow : Window
     {
-        static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
+        static readonly string Mhz = L("МГц", "MHz"), Watts = L("Вт", "W"), Gb = L("ГБ", "GB"), Ms = L("мс", "ms");
         static OverlaySettings S => Settings.Current;
 
         static Brush B(uint rgb) { var b = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)); b.Freeze(); return b; }
@@ -1015,7 +1019,7 @@ namespace GameOverlayMonitor
                         _panel.Children.Add(_cpuHint);
                         break;
                     case "ram":
-                        SectionTitle(color).Text = "ОЗУ";
+                        SectionTitle(color).Text = Settings.Names["ram"];
                         break;
                 }
 
@@ -1045,7 +1049,7 @@ namespace GameOverlayMonitor
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 var label = new TextBlock
                 {
-                    Text = sec.Id switch { "gpu" => "GPU", "cpu" => "CPU", "ram" => "ОЗУ", _ => "FPS" },
+                    Text = sec.Id switch { "gpu" => "GPU", "cpu" => "CPU", "ram" => Settings.Names["ram"], _ => "FPS" },
                     Foreground = Settings.BrushOf(sec.Color), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 12, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -1063,14 +1067,15 @@ namespace GameOverlayMonitor
         {
             string logo = S.LogoPath;
             bool hasLogo = logo != "" && File.Exists(logo);
-            if (S.Title == "" && S.Subtitle == "" && !hasLogo) return;
+            string title = S.Title ?? DefaultTitle;
+            if (title == "" && S.Subtitle == "" && !hasLogo) return;
 
             var head = TwoColumns();
             head.Margin = new Thickness(0, 0, 0, 8);
 
             var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            if (S.Title != "")
-                titles.Children.Add(new TextBlock { Text = S.Title, FontSize = S.FontSize * 1.45, FontWeight = FontWeights.Bold, Foreground = titleColor, TextWrapping = TextWrapping.Wrap });
+            if (title != "")
+                titles.Children.Add(new TextBlock { Text = title, FontSize = S.FontSize * 1.45, FontWeight = FontWeights.Bold, Foreground = titleColor, TextWrapping = TextWrapping.Wrap });
             if (S.Subtitle != "")
                 titles.Children.Add(new TextBlock { Text = S.Subtitle, FontSize = S.FontSize * 0.95, Foreground = titleColor, Margin = new Thickness(0, 2, 0, 0) });
             head.Children.Add(titles);
@@ -1122,7 +1127,7 @@ namespace GameOverlayMonitor
             header.Margin = new Thickness(0, 5, 0, 2);
             var caption = new TextBlock
             {
-                Text = $"Frametime · {FrameTimeHistory.WindowSeconds} с",
+                Text = $"Frametime · {FrameTimeHistory.WindowSeconds} {L("с", "s")}",
                 TextTrimming = TextTrimming.CharacterEllipsis, FontSize = S.FontSize * 0.8, Foreground = labelColor
             };
             var peak = new TextBlock { FontSize = caption.FontSize, Margin = new Thickness(4, 0, 0, 0) };
@@ -1139,7 +1144,7 @@ namespace GameOverlayMonitor
             });
             _panel.Children.Add(new TextBlock
             {
-                Text = $"0–{FrameTimeGraph.ScaleMs} мс · пунктир: 16,7 мс",
+                Text = $"0–{FrameTimeGraph.ScaleMs} {Ms} · {L("пунктир", "dashed line")}: {FrameTimeGraph.GuideMs.ToString("F1", Culture)} {Ms}",
                 FontSize = S.FontSize * 0.7, Foreground = HintColor, TextTrimming = TextTrimming.CharacterEllipsis
             });
         }
@@ -1181,7 +1186,7 @@ namespace GameOverlayMonitor
         }
 
         // ================= форматирование =================
-        static string N(float? v, string fmt) => v.HasValue ? v.Value.ToString(fmt, Ru) : "—";
+        static string N(float? v, string fmt) => v.HasValue ? v.Value.ToString(fmt, Culture) : "—";
 
         // warn — цвет предупреждения (перегрев и т.п.), иначе цвет строки из настроек
         void Set(string id, float? v, string fmt, string unit, float? limit = null, Brush? warn = null)
@@ -1189,8 +1194,8 @@ namespace GameOverlayMonitor
             if (!_values.TryGetValue(id, out var tb)) return;
             tb.Foreground = warn ?? _valueBrush.GetValueOrDefault(id, White);
             if (!v.HasValue) { tb.Text = "—"; return; }
-            string lim = Config.ShowLimits && limit is float l && l > 0 ? " / " + l.ToString(fmt, Ru) : "";
-            tb.Text = v.Value.ToString(fmt, Ru) + lim + " " + unit;
+            string lim = Config.ShowLimits && limit is float l && l > 0 ? " / " + l.ToString(fmt, Culture) : "";
+            tb.Text = v.Value.ToString(fmt, Culture) + lim + " " + unit;
         }
 
         void SetText(string id, string text, Brush? warn = null)
@@ -1309,27 +1314,28 @@ namespace GameOverlayMonitor
 
             // GPU
             if (_gpuName != null)
-                _gpuName.Text = _hw == null ? "Нет доступа к датчикам"
-                    : string.IsNullOrEmpty(s.GpuName) ? "Видеокарта" : ShortName(s.GpuName, "NVIDIA", "AMD", "Intel");
+                _gpuName.Text = _hw == null ? L("Нет доступа к датчикам", "Sensors unavailable")
+                    : string.IsNullOrEmpty(s.GpuName) ? Settings.Names["gpu"] : ShortName(s.GpuName, "NVIDIA", "AMD", "Intel");
             var gpuLoadLvl = Level(s.GpuLoad, Config.LoadWarn, Config.LoadCrit);
             var gpuTempLvl = TempLevel(s.GpuTemp, s.GpuTempMax, Config.GpuTempWarn, Config.GpuTempCrit);
             var vramPct = Percent(s.VramUsedMb, s.VramTotalMb);
             Set("gpu.load", s.GpuLoad, "F0", "%", null, gpuLoadLvl);
             Set("gpu.temp", s.GpuTemp, "F0", "°C", s.GpuTempMax, gpuTempLvl);
-            Set("gpu.clock", s.GpuClock, "F0", "МГц", s.GpuClockMax);
-            Set("gpu.mem", s.GpuMemClock, "F0", "МГц", s.GpuMemClockMax);
-            Set("gpu.power", s.GpuPower, "F1", "Вт", s.GpuPowerMax, Level(Percent(s.GpuPower, s.GpuPowerMax), Config.PowerWarn, Config.PowerCrit));
+            Set("gpu.clock", s.GpuClock, "F0", Mhz, s.GpuClockMax);
+            Set("gpu.mem", s.GpuMemClock, "F0", Mhz, s.GpuMemClockMax);
+            Set("gpu.power", s.GpuPower, "F1", Watts, s.GpuPowerMax, Level(Percent(s.GpuPower, s.GpuPowerMax), Config.PowerWarn, Config.PowerCrit));
             SetText("gpu.vram", s.VramUsedMb is float used
-                ? N(used / 1024f, "F1") + (s.VramTotalMb is float total && total > 0 ? " / " + N(total / 1024f, "F1") : "") + " ГБ"
+                ? N(used / 1024f, "F1") + (s.VramTotalMb is float total && total > 0 ? " / " + N(total / 1024f, "F1") : "") + " " + Gb
                 : "—", Level(vramPct, Config.MemWarn, Config.MemCrit, true));
 
             // CPU
             if (_cpuName != null)
-                _cpuName.Text = string.IsNullOrEmpty(s.CpuName) ? "Процессор" : ShortName(s.CpuName, "AMD", "Intel Core", "Intel");
+                _cpuName.Text = string.IsNullOrEmpty(s.CpuName) ? Settings.Names["cpu"] : ShortName(s.CpuName, "AMD", "Intel Core", "Intel");
             if (_cpuHint != null)
             {
                 string hint = s.CpuTemp != null || _hw == null ? ""
-                    : HardwareReader.PawnIoInstalled ? "нет данных от PawnIO" : "для температуры установите PawnIO";
+                    : HardwareReader.PawnIoInstalled ? L("нет данных от PawnIO", "No data from PawnIO")
+                    : L("для температуры установите PawnIO", "Install PawnIO to read CPU temperature");
                 _cpuHint.Text = hint;
                 _cpuHint.Visibility = hint == "" ? Visibility.Collapsed : Visibility.Visible;
             }
@@ -1337,17 +1343,17 @@ namespace GameOverlayMonitor
             var cpuTempLvl = TempLevel(s.CpuTemp, s.CpuTempMax, Config.CpuTempWarn, Config.CpuTempCrit);
             Set("cpu.load", s.CpuLoad, "F0", "%", null, cpuLoadLvl);
             Set("cpu.temp", s.CpuTemp, "F0", "°C", s.CpuTempMax, cpuTempLvl);
-            Set("cpu.clock", s.CpuClock, "F0", "МГц", s.CpuClockMax);
-            Set("cpu.power", s.CpuPower, "F1", "Вт", s.CpuPowerMax, Level(Percent(s.CpuPower, s.CpuPowerMax), Config.PowerWarn, Config.PowerCrit));
+            Set("cpu.clock", s.CpuClock, "F0", Mhz, s.CpuClockMax);
+            Set("cpu.power", s.CpuPower, "F1", Watts, s.CpuPowerMax, Level(Percent(s.CpuPower, s.CpuPowerMax), Config.PowerWarn, Config.PowerCrit));
 
             // ОЗУ
             var m = Native.Memory();
             double totalGb = m.ullTotalPhys / 1073741824.0;
             double usedGb = (m.ullTotalPhys - m.ullAvailPhys) / 1073741824.0;
             var ramLvl = Level(m.dwMemoryLoad, Config.MemWarn, Config.MemCrit, true);
-            SetText("ram.used", usedGb.ToString("F1", Ru) + " / " + totalGb.ToString("F1", Ru) + " ГБ", ramLvl);
+            SetText("ram.used", $"{usedGb:F1} / {totalGb:F1} {Gb}", ramLvl);
             Set("ram.load", m.dwMemoryLoad, "F0", "%", null, ramLvl);
-            Set("ram.speed", _hw?.RamSpeed, "F0", "МГц");
+            Set("ram.speed", _hw?.RamSpeed, "F0", Mhz);
 
             // FPS — по процессу игры (даже если сейчас активно другое окно)
             int pid = _gamePid;
@@ -1355,21 +1361,21 @@ namespace GameOverlayMonitor
             var f = pid != 0 && pid != _ownPid ? _fps.Get(pid) : null;
             if (f != null)
             {
-                SetText("fps.value", f.Fps.ToString("F0", Ru), FpsLevel(f.Fps));
-                SetText("fps.stats", $"AVG: {f.Avg:F0}   1% Low: {f.Low1:F0}   0.1% Low: {f.Low01:F0}   FT: {f.FrameMs.ToString("F1", Ru)} мс");
+                SetText("fps.value", f.Fps.ToString("F0", Culture), FpsLevel(f.Fps));
+                SetText("fps.stats", $"AVG: {f.Avg:F0}   1% Low: {f.Low1:F0}   0.1% Low: {f.Low01:F0}   FT: {f.FrameMs:F1} {Ms}");
             }
             else
             {
                 SetText("fps.value", "—");
                 SetText("fps.stats", "AVG: —   1% Low: —   0.1% Low: —   FT: —");
             }
-            SetText("fps.window", "Окно: " + (_gameExe != "" ? _gameExe : "—"));
+            SetText("fps.window", L("Окно: ", "Window: ") + (_gameExe != "" ? _gameExe : "—"));
             if (_frameTimeGraph != null)
             {
                 int graphPid = _gameHwnd != IntPtr.Zero && !Native.IsIconic(_gameHwnd) ? _gamePid : 0;
                 _fps.CopyFrameTimes(graphPid, _frameTimeGraph.Samples);
                 double peak = _frameTimeGraph.Samples.Max();
-                SetText(Settings.FrameTimeId, peak > 0 ? $"Пик: {peak.ToString("F1", Ru)} мс" : "Пик: —");
+                SetText(Settings.FrameTimeId, L("Пик: ", "Peak: ") + (peak > 0 ? $"{peak:F1} {Ms}" : "—"));
                 _frameTimeGraph.InvalidateVisual();
             }
 
@@ -1377,7 +1383,7 @@ namespace GameOverlayMonitor
             {
                 SetText("c.gpu", $"{N(s.GpuLoad, "F0")} %   {N(s.GpuTemp, "F0")} °C", Worst(gpuLoadLvl, gpuTempLvl));
                 SetText("c.cpu", $"{N(s.CpuLoad, "F0")} %   {N(s.CpuTemp, "F0")} °C", Worst(cpuLoadLvl, cpuTempLvl));
-                SetText("c.ram", $"{m.dwMemoryLoad} %   {usedGb.ToString("F1", Ru)} ГБ", ramLvl);
+                SetText("c.ram", $"{m.dwMemoryLoad} %   {usedGb:F1} {Gb}", ramLvl);
                 SetText("c.fps", f != null ? $"{f.Fps:F0}   1% Low {f.Low1:F0}" : "—", FpsLevel(f?.Fps));
             }
         }
@@ -1390,20 +1396,20 @@ namespace GameOverlayMonitor
                 WinForms.Application.EnableVisualStyles();
                 var menu = new WinForms.ContextMenuStrip();
 
-                var settings = new WinForms.ToolStripMenuItem("Настройки…") { Font = new Drawing.Font(WinForms.Control.DefaultFont, Drawing.FontStyle.Bold) };
+                var settings = new WinForms.ToolStripMenuItem(L("Настройки…", "Settings…")) { Font = new Drawing.Font(WinForms.Control.DefaultFont, Drawing.FontStyle.Bold) };
                 settings.Click += (s, e) => OpenSettings();
                 menu.Items.Add(settings);
 
-                _miShow = new WinForms.ToolStripMenuItem("Показывать оверлей  (Ctrl+Alt+H)") { Checked = true };
+                _miShow = new WinForms.ToolStripMenuItem(L("Показывать оверлей", "Show overlay") + "  (Ctrl+Alt+H)") { Checked = true };
                 _miShow.Click += (s, e) => ToggleUserHidden();
                 menu.Items.Add(_miShow);
 
-                _miCompact = new WinForms.ToolStripMenuItem("Минимальный режим  (Ctrl+Alt+M)") { Checked = S.Compact };
+                _miCompact = new WinForms.ToolStripMenuItem(L("Минимальный режим", "Compact mode") + "  (Ctrl+Alt+M)") { Checked = S.Compact };
                 _miCompact.Click += (s, e) => ToggleCompact();
                 menu.Items.Add(_miCompact);
 
                 menu.Items.Add(new WinForms.ToolStripSeparator());
-                var exit = new WinForms.ToolStripMenuItem("Выход  (Ctrl+Alt+Q)");
+                var exit = new WinForms.ToolStripMenuItem(L("Выход", "Exit") + "  (Ctrl+Alt+Q)");
                 exit.Click += (s, e) => Close();
                 menu.Items.Add(exit);
 
@@ -1436,7 +1442,7 @@ namespace GameOverlayMonitor
         void UpdateTrayText()
         {
             if (_tray == null) return;
-            string t = "Game Overlay Monitor — " + (_gameExe != "" ? _gameExe : "ожидание игры");
+            string t = AppName + " — " + (_gameExe != "" ? _gameExe : L("ожидание игры", "waiting for a game"));
             _tray.Text = t.Length > 63 ? t.Substring(0, 63) : t; // ограничение Windows
         }
 
@@ -1516,9 +1522,9 @@ namespace GameOverlayMonitor
         readonly TextBox _title = new TextBox(), _subtitle = new TextBox();
         readonly TextBlock _logoName = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         readonly ComboBox _corner = new ComboBox();
-        readonly CheckBox _withoutGame = new CheckBox { Content = "Показывать без игры", VerticalAlignment = VerticalAlignment.Center };
-        readonly CheckBox _stateColors = new CheckBox { Content = "Цвет значений по состоянию: зелёный — норма, жёлтый — среднее, красный — максимум / критично", VerticalAlignment = VerticalAlignment.Center };
-        readonly CheckBox _compact = new CheckBox { Content = "Минимальный режим (Ctrl+Alt+M)", VerticalAlignment = VerticalAlignment.Center };
+        readonly CheckBox _withoutGame = new CheckBox { Content = L("Показывать без игры", "Show without a game"), VerticalAlignment = VerticalAlignment.Center };
+        readonly CheckBox _stateColors = new CheckBox { Content = L("Цвет значений по состоянию", "Color values by status"), VerticalAlignment = VerticalAlignment.Center };
+        readonly CheckBox _compact = new CheckBox { Content = L("Минимальный режим", "Compact mode") + " (Ctrl+Alt+M)", VerticalAlignment = VerticalAlignment.Center };
         readonly Slider _font = Sl(9, 30), _width = Sl(180, 600), _alpha = Sl(0, 255), _logoH = Sl(20, 200);
         readonly Button _bgColor = new Button(), _cGood = new Button(), _cMid = new Button(), _cBad = new Button();
         readonly TextBlock _itemsHeader = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
@@ -1536,7 +1542,7 @@ namespace GameOverlayMonitor
         {
             _overlay = overlay;
             _backup = Settings.Clone(S);
-            Title = $"Настройки оверлея — GameOverlayMonitor {typeof(Program).Assembly.GetName().Version!.ToString(3)}";
+            Title = $"{L("Настройки оверлея", "Overlay settings")} — {AppName} {typeof(Program).Assembly.GetName().Version!.ToString(3)}";
             Width = 780; Height = 720; MinWidth = 660; MinHeight = 600;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontSize = 13;
@@ -1547,7 +1553,7 @@ namespace GameOverlayMonitor
 
             // ---- кнопки внизу
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-            var reset = Btn("Сбросить всё", (s, e) =>
+            var reset = Btn(L("Сбросить всё", "Reset all"), (s, e) =>
             {
                 string logo = S.LogoPath;
                 Settings.Current = Settings.Defaults();
@@ -1556,8 +1562,8 @@ namespace GameOverlayMonitor
             });
             reset.Margin = new Thickness(0, 0, 24, 0);
             buttons.Children.Add(reset);
-            buttons.Children.Add(Btn("Сохранить", (s, e) => { Settings.Save(); _backup = Settings.Clone(S); _saved = true; Close(); }, true));
-            buttons.Children.Add(Btn("Отмена", (s, e) => Close()));
+            buttons.Children.Add(Btn(L("Сохранить", "Save"), (s, e) => { Settings.Save(); _backup = Settings.Clone(S); _saved = true; Close(); }, true));
+            buttons.Children.Add(Btn(L("Отмена", "Cancel"), (s, e) => Close()));
             DockPanel.SetDock(buttons, Dock.Bottom);
             root.Children.Add(buttons);
 
@@ -1576,60 +1582,61 @@ namespace GameOverlayMonitor
                 row++;
             }
 
-            AddRow("Заголовок", _title);
-            AddRow("Подзаголовок", _subtitle);
+            AddRow(L("Заголовок", "Title"), _title);
+            AddRow(L("Подзаголовок", "Subtitle"), _subtitle);
 
             var logoRow = new StackPanel { Orientation = Orientation.Horizontal };
-            logoRow.Children.Add(Btn("Загрузить картинку…", (s, e) => ChooseLogo()));
-            logoRow.Children.Add(Btn("Убрать", (s, e) => { S.LogoPath = ""; LoadControls(); Apply(); }));
+            logoRow.Children.Add(Btn(L("Загрузить картинку…", "Load image…"), (s, e) => ChooseLogo()));
+            logoRow.Children.Add(Btn(L("Убрать", "Remove"), (s, e) => { S.LogoPath = ""; LoadControls(); Apply(); }));
             logoRow.Children.Add(_logoName);
-            AddRow("Логотип (справа)", logoRow);
-            AddRow("Высота логотипа", WithValue(_logoH));
+            AddRow(L("Логотип (справа)", "Logo (right side)"), logoRow);
+            AddRow(L("Высота логотипа", "Logo height"), WithValue(_logoH));
 
-            foreach (var c in new[] { "Слева сверху", "Справа сверху", "Слева снизу", "Справа снизу" }) _corner.Items.Add(c);
+            foreach (var c in new[] { L("Слева сверху", "Top left"), L("Справа сверху", "Top right"),
+                L("Слева снизу", "Bottom left"), L("Справа снизу", "Bottom right") }) _corner.Items.Add(c);
             _corner.Width = 200; _corner.HorizontalAlignment = HorizontalAlignment.Left;
-            var cornerRow = new StackPanel { Orientation = Orientation.Horizontal };
+            var cornerRow = new WrapPanel();
             cornerRow.Children.Add(_corner);
             _withoutGame.Margin = new Thickness(16, 0, 0, 0);
             cornerRow.Children.Add(_withoutGame);
             _compact.Margin = new Thickness(16, 0, 0, 0);
             cornerRow.Children.Add(_compact);
-            AddRow("Положение на экране", cornerRow);
+            AddRow(L("Положение на экране", "Screen position"), cornerRow);
 
             var stateBox = new StackPanel();
             stateBox.Children.Add(_stateColors);
             var stateRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             foreach (var (label, btn, get, set) in new (string, Button, Func<string>, Action<string>)[]
             {
-                ("норма", _cGood, () => S.ColorGood, v => S.ColorGood = v),
-                ("среднее", _cMid, () => S.ColorMid, v => S.ColorMid = v),
-                ("критично", _cBad, () => S.ColorBad, v => S.ColorBad = v),
+                (L("норма", "normal"), _cGood, () => S.ColorGood, v => S.ColorGood = v),
+                (L("среднее", "warning"), _cMid, () => S.ColorMid, v => S.ColorMid = v),
+                (L("критично", "critical"), _cBad, () => S.ColorBad, v => S.ColorBad = v),
             })
             {
                 btn.Width = 50; btn.Height = 20; btn.Margin = new Thickness(6, 0, 18, 0);
-                btn.ToolTip = "Цвет: " + label;
+                btn.ToolTip = L("Цвет: ", "Color: ") + label;
                 btn.Click += (s, e) => { if (PickColor(get()) is string c) { set(c); LoadControls(); Apply(); } };
                 stateRow.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
                 stateRow.Children.Add(btn);
             }
-            stateRow.Children.Add(Btn("По умолчанию", (s, e) =>
+            stateRow.Children.Add(Btn(L("По умолчанию", "Defaults"), (s, e) =>
             {
                 var d = new OverlaySettings();
                 S.ColorGood = d.ColorGood; S.ColorMid = d.ColorMid; S.ColorBad = d.ColorBad;
                 LoadControls(); Apply();
             }));
             stateBox.Children.Add(stateRow);
-            AddRow("Цвета", stateBox);
-            AddRow("Размер шрифта", WithValue(_font));
-            AddRow("Ширина панели", WithValue(_width));
+            AddRow(L("Цвета", "Colors"), stateBox);
+            AddRow(L("Размер шрифта", "Font size"), WithValue(_font));
+            AddRow(L("Ширина панели", "Panel width"), WithValue(_width));
             var bgRow = new StackPanel { Orientation = Orientation.Horizontal };
             bgRow.Children.Add(WithValue(_alpha));
             _bgColor.Width = 60; _bgColor.Margin = new Thickness(16, 0, 0, 0);
-            _bgColor.ToolTip = "Цвет фона";
+            _bgColor.ToolTip = L("Цвет фона", "Background color");
             _bgColor.Click += (s, e) => { if (PickColor(S.BackgroundColor) is string c) { S.BackgroundColor = c; LoadControls(); Apply(); } };
-            bgRow.Children.Add(new TextBlock { Text = "цвет:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) });
+            bgRow.Children.Add(new TextBlock { Text = L("цвет:", "color:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) });
             bgRow.Children.Add(_bgColor);
-            AddRow("Непрозрачность фона", bgRow);
+            AddRow(L("Непрозрачность фона", "Background opacity"), bgRow);
 
             DockPanel.SetDock(general, Dock.Top);
             root.Children.Add(general);
@@ -1641,12 +1648,12 @@ namespace GameOverlayMonitor
             lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
 
             var left = new DockPanel();
-            var lh = new TextBlock { Text = "Блоки (галочка — показывать)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
+            var lh = new TextBlock { Text = L("Блоки (галочка — показывать)", "Sections (check to show)"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
             DockPanel.SetDock(lh, Dock.Top); left.Children.Add(lh);
             var lb = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            lb.Children.Add(Btn("▲ Выше", (s, e) => MoveSection(-1)));
-            lb.Children.Add(Btn("▼ Ниже", (s, e) => MoveSection(1)));
-            lb.Children.Add(Btn("Цвет блока…", (s, e) => SectionColor()));
+            lb.Children.Add(Btn(L("▲ Выше", "▲ Up"), (s, e) => MoveSection(-1)));
+            lb.Children.Add(Btn(L("▼ Ниже", "▼ Down"), (s, e) => MoveSection(1)));
+            lb.Children.Add(Btn(L("Цвет блока…", "Section color…"), (s, e) => SectionColor()));
             DockPanel.SetDock(lb, Dock.Bottom); left.Children.Add(lb);
             left.Children.Add(_sections);
             lists.Children.Add(left);
@@ -1654,10 +1661,10 @@ namespace GameOverlayMonitor
             var right = new DockPanel();
             DockPanel.SetDock(_itemsHeader, Dock.Top); right.Children.Add(_itemsHeader);
             var rb = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            rb.Children.Add(Btn("▲ Выше", (s, e) => MoveItem(-1)));
-            rb.Children.Add(Btn("▼ Ниже", (s, e) => MoveItem(1)));
-            rb.Children.Add(Btn("Цвет значения…", (s, e) => ItemColor()));
-            var useNormalColor = Btn("Как у нормы", (s, e) => UseNormalFrameTimeColor());
+            rb.Children.Add(Btn(L("▲ Выше", "▲ Up"), (s, e) => MoveItem(-1)));
+            rb.Children.Add(Btn(L("▼ Ниже", "▼ Down"), (s, e) => MoveItem(1)));
+            rb.Children.Add(Btn(L("Цвет значения…", "Value color…"), (s, e) => ItemColor()));
+            var useNormalColor = Btn(L("Как у нормы", "Use normal color"), (s, e) => UseNormalFrameTimeColor());
             useNormalColor.Visibility = Visibility.Collapsed;
             rb.Children.Add(useNormalColor);
             DockPanel.SetDock(rb, Dock.Bottom); right.Children.Add(rb);
@@ -1669,7 +1676,7 @@ namespace GameOverlayMonitor
             Content = root;
 
             // ---- события
-            _title.TextChanged += (s, e) => { if (_loading) return; S.Title = _title.Text; Apply(); };
+            _title.TextChanged += (s, e) => { if (_loading) return; S.Title = _title.Text == DefaultTitle ? null : _title.Text; Apply(); };
             _subtitle.TextChanged += (s, e) => { if (_loading) return; S.Subtitle = _subtitle.Text; Apply(); };
             _corner.SelectionChanged += (s, e) => { if (_loading) return; S.Corner = (Corner)_corner.SelectedIndex; Apply(); };
             _withoutGame.Click += (s, e) => { S.ShowWithoutGame = _withoutGame.IsChecked == true; };
@@ -1718,9 +1725,9 @@ namespace GameOverlayMonitor
         void LoadControls()
         {
             _loading = true;
-            _title.Text = S.Title;
+            _title.Text = S.Title ?? DefaultTitle;
             _subtitle.Text = S.Subtitle;
-            _logoName.Text = S.LogoPath != "" && File.Exists(S.LogoPath) ? System.IO.Path.GetFileName(S.LogoPath) : "не выбран";
+            _logoName.Text = S.LogoPath != "" && File.Exists(S.LogoPath) ? System.IO.Path.GetFileName(S.LogoPath) : L("не выбран", "none selected");
             _corner.SelectedIndex = (int)S.Corner;
             _withoutGame.IsChecked = S.ShowWithoutGame;
             _compact.IsChecked = S.Compact;
@@ -1764,9 +1771,9 @@ namespace GameOverlayMonitor
         {
             _items.Items.Clear();
             var sec = CurrentSection;
-            if (sec == null) { _itemsHeader.Text = "Строки блока"; return; }
-            _itemsHeader.Text = sec.Items.Count > 0 ? $"Строки блока «{Settings.Names[sec.Id]}»"
-                                                     : "У шапки нет строк — цвет блока задаёт цвет заголовка";
+            if (sec == null) { _itemsHeader.Text = L("Строки блока", "Section rows"); return; }
+            _itemsHeader.Text = sec.Items.Count > 0 ? string.Format(L("Строки блока «{0}»", "Rows in {0}"), Settings.Names[sec.Id])
+                : L("У шапки нет строк — цвет блока задаёт цвет заголовка", "The header has no rows. Its section color sets the title color.");
             foreach (var it in sec.Items)
             {
                 var ic = it;
@@ -1843,8 +1850,8 @@ namespace GameOverlayMonitor
         {
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Картинка для шапки оверлея",
-                Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Все файлы|*.*"
+                Title = L("Картинка для шапки оверлея", "Choose an overlay logo"),
+                Filter = $"{L("Изображения", "Images")}|*.png;*.jpg;*.jpeg;*.bmp;*.gif|{L("Все файлы", "All files")}|*.*"
             };
             if (dlg.ShowDialog(this) != true) return;
             try
@@ -1865,7 +1872,7 @@ namespace GameOverlayMonitor
             catch (Exception ex)
             {
                 Log.Write("Logo copy: " + ex);
-                MessageBox.Show(this, "Не удалось загрузить картинку:\n" + ex.Message, "Оверлей", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, L("Не удалось загрузить картинку.", "The image could not be loaded."), AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

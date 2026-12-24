@@ -42,8 +42,9 @@ namespace GameOverlayMonitor
             catch (Exception ex)
             {
                 Log.Write(ex);
-                MessageBox.Show("Не удалось запустить установщик PawnIO. Его можно скачать с официального сайта: https://pawnio.eu/",
-                    "GameOverlayMonitor — PawnIO", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(UiLanguage.L("Не удалось запустить установщик PawnIO. Его можно скачать с официального сайта: https://pawnio.eu/",
+                    "Could not launch the PawnIO installer. Download it from the official website: https://pawnio.eu/"),
+                    UiLanguage.AppName + " — PawnIO", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
