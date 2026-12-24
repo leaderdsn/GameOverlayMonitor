@@ -1,0 +1,14 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="ru-ru" Codepage="1251">
+  <String Id="SetupLanguage" Value="1049" />
+  <String Id="SetupProductName" Value="Игровой оверлей мониторинга" />
+  <String Id="NewerVersionInstalled" Value="Уже установлена более новая версия приложения." />
+  <String Id="DesktopShortcutFeatureTitle" Value="Ярлык на рабочем столе" />
+  <String Id="SetupWindowTitle" Value="Установка — [ProductName]" />
+  <String Id="WelcomeDescription" Value="Нажмите «Установить». После установки приложение будет доступно в меню «Пуск»." />
+  <String Id="CreateDesktopShortcut" Value="Создать ярлык на рабочем столе" />
+  <String Id="InstallButton" Value="Установить" />
+  <String Id="CompleteHeading" Value="Установка завершена" />
+  <String Id="CompleteDescription" Value="Чтобы закрыть мастер, нажмите кнопку внизу. Приложение можно запустить из меню «Пуск»." />
+  <String Id="InstallPawnIo" Value="Установить PawnIO для чтения температуры и мощности процессора" />
+  <String Id="PawnIoNote" Value="Для загрузки нужен интернет. После завершения откроется официальный мастер установки PawnIO." />
+</WixLocalization>

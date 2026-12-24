@@ -27,5 +27,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          $msi = "dist/GameOverlayMonitor-$($env:RELEASE_TAG.Substring(1))-win-x64.msi"
-          gh release upload $env:RELEASE_TAG $msi --repo $env:GITHUB_REPOSITORY
+          $prefix = "dist/GameOverlayMonitor-$($env:RELEASE_TAG.Substring(1))-win-x64"
+          gh release upload $env:RELEASE_TAG "$prefix-ru.msi" "$prefix-en.msi" --repo $env:GITHUB_REPOSITORY

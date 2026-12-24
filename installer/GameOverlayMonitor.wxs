@@ -1,17 +1,13 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <?define EnglishName = "Game overlay monitor"?>
-  <?define RussianName = "Игровой оверлей мониторинга"?>
-  <Package Name="$(var.EnglishName)" Manufacturer="GameOverlayMonitor" Codepage="65001"
+  <Package Name="!(loc.SetupProductName)" Manufacturer="GameOverlayMonitor" Language="!(loc.SetupLanguage)"
            Version="$(var.AppVersion)" UpgradeCode="04EB36D6-785F-4F91-8BAC-BF5EB58F36C8"
            Scope="perMachine">
-    <MajorUpgrade Schedule="afterInstallInitialize"
-                  DowngradeErrorMessage="A newer version of GameOverlayMonitor is already installed." />
+    <MajorUpgrade Schedule="afterInstallInitialize" IgnoreLanguage="yes" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="!(loc.NewerVersionInstalled)" />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="AppIcon" SourceFile="$(var.AppIcon)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
     <Property Id="ARPNOMODIFY" Value="1" />
-    <SetProperty Id="ProductName" Value="$(var.RussianName)" After="AppSearch" Sequence="both"
-                 Condition="UserLanguageID = 1049" />
     <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
     <UIRef Id="GameOverlayMonitorSetupUI" />
 
@@ -27,39 +23,51 @@
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Component Id="StartMenuShortcutEn" Guid="EB8FC0D0-1946-4D62-B7B4-8FD214B04D93" Condition="UserLanguageID &lt;&gt; 1049">
-        <Shortcut Id="StartMenuEn" Name="$(var.EnglishName)" Target="[#GameOverlayMonitorExeFile]"
+      <?if $(var.SetupCulture) = en-us ?>
+      <Component Id="StartMenuShortcutEn" Guid="EB8FC0D0-1946-4D62-B7B4-8FD214B04D93">
+        <Shortcut Id="StartMenuEn" Name="!(loc.SetupProductName)" Target="[#GameOverlayMonitorExeFile]"
                   WorkingDirectory="INSTALLFOLDER" Advertise="no" />
         <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="StartMenuEn" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <Component Id="StartMenuShortcutRu" Guid="D755B93C-08ED-4FBC-BB07-059387A3B66F" Condition="UserLanguageID = 1049">
-        <Shortcut Id="StartMenuRu" Name="$(var.RussianName)" Target="[#GameOverlayMonitorExeFile]"
+      <?else?>
+      <Component Id="StartMenuShortcutRu" Guid="D755B93C-08ED-4FBC-BB07-059387A3B66F">
+        <Shortcut Id="StartMenuRu" Name="!(loc.SetupProductName)" Target="[#GameOverlayMonitorExeFile]"
                   WorkingDirectory="INSTALLFOLDER" Advertise="no" />
         <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="StartMenuRu" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+      <?endif?>
     </StandardDirectory>
 
     <StandardDirectory Id="DesktopFolder">
-      <Component Id="DesktopShortcutComponent" Guid="CB929B78-9EA0-452A-9B33-A72A4720A449" Condition="UserLanguageID &lt;&gt; 1049">
-        <Shortcut Id="DesktopShortcut" Name="$(var.EnglishName)" Target="[#GameOverlayMonitorExeFile]"
+      <?if $(var.SetupCulture) = en-us ?>
+      <Component Id="DesktopShortcutComponent" Guid="CB929B78-9EA0-452A-9B33-A72A4720A449">
+        <Shortcut Id="DesktopShortcut" Name="!(loc.SetupProductName)" Target="[#GameOverlayMonitorExeFile]"
                   WorkingDirectory="INSTALLFOLDER" Advertise="no" />
         <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="DesktopShortcut"
                        Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <Component Id="DesktopShortcutRu" Guid="A2926799-6333-4E4F-B09C-33843266CF52" Condition="UserLanguageID = 1049">
-        <Shortcut Id="DesktopRu" Name="$(var.RussianName)" Target="[#GameOverlayMonitorExeFile]"
+      <?else?>
+      <Component Id="DesktopShortcutRu" Guid="A2926799-6333-4E4F-B09C-33843266CF52">
+        <Shortcut Id="DesktopRu" Name="!(loc.SetupProductName)" Target="[#GameOverlayMonitorExeFile]"
                   WorkingDirectory="INSTALLFOLDER" Advertise="no" />
         <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="DesktopShortcutRu" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+      <?endif?>
     </StandardDirectory>
 
-    <Feature Id="Application" Title="$(var.EnglishName)">
+    <Feature Id="Application" Title="!(loc.SetupProductName)">
       <ComponentRef Id="GameOverlayMonitorExe" />
+      <?if $(var.SetupCulture) = en-us ?>
       <ComponentRef Id="StartMenuShortcutEn" />
+      <?else?>
       <ComponentRef Id="StartMenuShortcutRu" />
-      <Feature Id="DesktopShortcutFeature" Title="Desktop shortcut" Level="2">
+      <?endif?>
+      <Feature Id="DesktopShortcutFeature" Title="!(loc.DesktopShortcutFeatureTitle)" Level="2">
+        <?if $(var.SetupCulture) = en-us ?>
         <ComponentRef Id="DesktopShortcutComponent" />
+        <?else?>
         <ComponentRef Id="DesktopShortcutRu" />
+        <?endif?>
       </Feature>
     </Feature>
   </Package>

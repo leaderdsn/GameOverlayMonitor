@@ -30,14 +30,18 @@ try {
 
     $dist = Join-Path $PSScriptRoot 'dist'
     New-Item -ItemType Directory -Force -Path $dist | Out-Null
-    $msi = Join-Path $dist "GameOverlayMonitor-$version-win-x64.msi"
     $app = Join-Path $publish 'GameOverlayMonitor.exe'
     $icon = Join-Path $PSScriptRoot 'app.ico'
     $artwork = Join-Path $PSScriptRoot 'installer/overclock.bmp'
-    dotnet tool run wix build 'installer/GameOverlayMonitor.wxs' 'installer/SetupUI.wxs' -arch x64 @extensionArgs `
-        -d "AppVersion=$version" -d "AppExe=$app" -d "AppIcon=$icon" -d "SetupArtwork=$artwork" -o $msi
-    if ($LASTEXITCODE -ne 0) { throw 'MSI build failed.' }
-    "Installer: $msi"
+    foreach ($culture in 'ru-ru', 'en-us') {
+        $language = $culture.Substring(0, 2)
+        $msi = Join-Path $dist "GameOverlayMonitor-$version-win-x64-$language.msi"
+        dotnet tool run wix build 'installer/GameOverlayMonitor.wxs' 'installer/SetupUI.wxs' -arch x64 @extensionArgs `
+            -culture $culture -loc "installer/$culture.wxl" -d "SetupCulture=$culture" `
+            -d "AppVersion=$version" -d "AppExe=$app" -d "AppIcon=$icon" -d "SetupArtwork=$artwork" -o $msi
+        if ($LASTEXITCODE -ne 0) { throw "MSI build failed ($culture)." }
+        "Installer: $msi"
+    }
 }
 finally {
     Pop-Location

@@ -1,0 +1,14 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-us" Codepage="1252">
+  <String Id="SetupLanguage" Value="1033" />
+  <String Id="SetupProductName" Value="Game overlay monitor" />
+  <String Id="NewerVersionInstalled" Value="A newer version of [ProductName] is already installed." />
+  <String Id="DesktopShortcutFeatureTitle" Value="Desktop shortcut" />
+  <String Id="SetupWindowTitle" Value="[ProductName] Setup" />
+  <String Id="WelcomeDescription" Value="Click Install. You can then open the app from the Start menu." />
+  <String Id="CreateDesktopShortcut" Value="Create a desktop shortcut" />
+  <String Id="InstallButton" Value="Install" />
+  <String Id="CompleteHeading" Value="[ProductName] — Setup completed" />
+  <String Id="CompleteDescription" Value="Click Finish to close Setup. You can open the app from the Start menu." />
+  <String Id="InstallPawnIo" Value="Install PawnIO (optional CPU temperature and power monitoring)" />
+  <String Id="PawnIoNote" Value="Requires internet. Downloads and opens the official PawnIO installer when you click Finish." />
+</WixLocalization>

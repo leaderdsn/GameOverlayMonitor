@@ -14,21 +14,21 @@
       <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
       <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
 
-      <Dialog Id="OverclockWelcome" Width="370" Height="270" Title="[ProductName] Setup">
+      <Dialog Id="OverclockWelcome" Width="370" Height="270" Title="!(loc.SetupWindowTitle)">
         <Control Id="Artwork" Type="Bitmap" X="12" Y="32" Width="170" Height="170" Text="OverclockArtwork" />
         <Control Id="Heading" Type="Text" X="196" Y="64" Width="162" Height="44"
                  Text="{\WixUI_Font_Bigger}[ProductName] [ProductVersion]" />
         <Control Id="Description" Type="Text" X="196" Y="113" Width="162" Height="50"
-                 Text="Click Install. You can then open the app from the Start menu." />
+                 Text="!(loc.WelcomeDescription)" />
         <Control Id="CreateDesktopShortcut" Type="CheckBox" X="196" Y="179" Width="162" Height="25"
-                 Property="CREATE_DESKTOP_SHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
+                 Property="CREATE_DESKTOP_SHORTCUT" CheckBoxValue="1" Text="!(loc.CreateDesktopShortcut)" />
         <Control Id="Separator" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Install" Type="PushButton" X="223" Y="243" Width="71" Height="17"
-                 Default="yes" ElevationShield="yes" Text="Install">
+                 Default="yes" ElevationShield="yes" Text="!(loc.InstallButton)">
           <Publish Event="AddLocal" Value="DesktopShortcutFeature" Condition="CREATE_DESKTOP_SHORTCUT = 1" Order="1" />
           <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
         </Control>
       </Dialog>
@@ -39,19 +39,19 @@
       <DialogRef Id="MsiRMFilesInUse" />
       <DialogRef Id="UserExit" />
       <DialogRef Id="ProgressDlg" />
-      <Dialog Id="OverclockComplete" Width="370" Height="270" Title="[ProductName] Setup">
+      <Dialog Id="OverclockComplete" Width="370" Height="270" Title="!(loc.SetupWindowTitle)">
         <Control Id="Heading" Type="Text" X="20" Y="22" Width="330" Height="30"
-                 Text="{\WixUI_Font_Bigger}[ProductName] — Setup completed" />
+                 Text="{\WixUI_Font_Bigger}!(loc.CompleteHeading)" />
         <Control Id="Description" Type="Text" X="20" Y="65" Width="330" Height="30"
-                 Text="Click Finish to close Setup. You can open the app from the Start menu." />
+                 Text="!(loc.CompleteDescription)" />
         <Control Id="InstallPawnIo" Type="CheckBox" X="20" Y="111" Width="330" Height="18"
                  Property="INSTALL_PAWNIO" CheckBoxValue="1" Hidden="yes" ShowCondition="NOT PAWNIO_INSTALLED AND NOT Installed"
-                 Text="Install PawnIO (optional CPU temperature and power monitoring)" />
+                 Text="!(loc.InstallPawnIo)" />
         <Control Id="PawnIoNote" Type="Text" X="31" Y="134" Width="319" Height="45"
                  Hidden="yes" ShowCondition="NOT PAWNIO_INSTALLED AND NOT Installed"
-                 Text="Requires internet. Downloads and opens the official PawnIO installer when you click Finish." />
+                 Text="!(loc.PawnIoNote)" />
         <Control Id="Separator" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Finish">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIFinish)">
           <Publish Property="WixShellExecTarget" Value="[INSTALLFOLDER]Install PawnIO.lnk"
                    Condition="INSTALL_PAWNIO = 1 AND NOT PAWNIO_INSTALLED AND NOT Installed" Order="1" />
           <Publish Event="DoAction" Value="LaunchPawnIoSetup"
