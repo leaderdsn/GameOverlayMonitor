@@ -80,8 +80,14 @@ namespace GameOverlayMonitor
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            if (args is ["--install-pawnio"])
+            {
+                PawnIoSetup.Run();
+                return;
+            }
+
             using var mutex = new Mutex(true, "GameOverlayMonitor_SingleInstance", out bool isNew);
             if (!isNew) return;
 
@@ -723,7 +729,13 @@ namespace GameOverlayMonitor
 
     static class Settings
     {
+        public const string FrameTimeId = "fps.frametime";
+        public const string NormalColor = "normal";
         public static OverlaySettings Current = Defaults();
+
+        public static string ItemColor(ItemCfg item) =>
+            item.Id == FrameTimeId && (item.Color == NormalColor || string.IsNullOrWhiteSpace(item.Color))
+                ? Current.ColorGood : item.Color;
 
         public static readonly string Dir = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameOverlayMonitor");
@@ -745,7 +757,7 @@ namespace GameOverlayMonitor
             ["cpu.load"] = "Загрузка", ["cpu.temp"] = "Температура", ["cpu.clock"] = "Частота", ["cpu.power"] = "Потребление",
             ["ram.used"] = "Использовано", ["ram.load"] = "Загрузка", ["ram.speed"] = "Скорость",
             ["fps.value"] = "FPS (крупно)", ["fps.stats"] = "AVG / 1% Low / 0.1% Low / время кадра", ["fps.window"] = "Окно игры",
-            ["fps.frametime"] = "График Frametime",
+            [FrameTimeId] = "График Frametime",
         };
 
         public static OverlaySettings Defaults()
@@ -759,7 +771,7 @@ namespace GameOverlayMonitor
                     new SectionCfg { Id = "gpu", Color = "#5FD93A", Items = { I("gpu.load", "#3BFF5A"), I("gpu.temp"), I("gpu.clock"), I("gpu.mem"), I("gpu.power"), I("gpu.vram") } },
                     new SectionCfg { Id = "cpu", Color = "#3FA2FF", Items = { I("cpu.load", "#FF6E8E"), I("cpu.temp"), I("cpu.clock"), I("cpu.power") } },
                     new SectionCfg { Id = "ram", Color = "#B9A0FF", Items = { I("ram.used"), I("ram.load"), I("ram.speed") } },
-                    new SectionCfg { Id = "fps", Color = "#FFFFFF", Items = { I("fps.value", "#FFA21F"), I("fps.stats"), I("fps.window"), I("fps.frametime", "#FFA21F") } },
+                    new SectionCfg { Id = "fps", Color = "#FFFFFF", Items = { I("fps.value", "#FFA21F"), I("fps.stats"), I("fps.window"), I(FrameTimeId, NormalColor) } },
                 }
             };
         }
@@ -987,7 +999,7 @@ namespace GameOverlayMonitor
             {
                 var color = Settings.BrushOf(sec.Color);
                 var items = sec.Items.Where(x => x.Visible).ToList();
-                foreach (var it in sec.Items) _valueBrush[it.Id] = Settings.BrushOf(it.Color);
+                foreach (var it in sec.Items) _valueBrush[it.Id] = Settings.BrushOf(Settings.ItemColor(it));
 
                 switch (sec.Id)
                 {
@@ -1010,7 +1022,7 @@ namespace GameOverlayMonitor
                 foreach (var it in items)
                 {
                     if (it.Id == "fps.value") FpsRow(color);
-                    else if (it.Id == "fps.frametime") BuildFrameTimeRow(color);
+                    else if (it.Id == Settings.FrameTimeId) BuildFrameTimeRow(color);
                     else if (it.Id is "fps.stats" or "fps.window") SmallLine(it.Id);
                     else _values[it.Id] = Row(Settings.Names[it.Id], color);
                 }
@@ -1105,7 +1117,7 @@ namespace GameOverlayMonitor
 
         void BuildFrameTimeRow(Brush labelColor)
         {
-            const string id = "fps.frametime";
+            const string id = Settings.FrameTimeId;
             var header = TwoColumns();
             header.Margin = new Thickness(0, 5, 0, 2);
             var caption = new TextBlock
@@ -1357,7 +1369,7 @@ namespace GameOverlayMonitor
                 int graphPid = _gameHwnd != IntPtr.Zero && !Native.IsIconic(_gameHwnd) ? _gamePid : 0;
                 _fps.CopyFrameTimes(graphPid, _frameTimeGraph.Samples);
                 double peak = _frameTimeGraph.Samples.Max();
-                SetText("fps.frametime", peak > 0 ? $"Пик: {peak.ToString("F1", Ru)} мс" : "Пик: —");
+                SetText(Settings.FrameTimeId, peak > 0 ? $"Пик: {peak.ToString("F1", Ru)} мс" : "Пик: —");
                 _frameTimeGraph.InvalidateVisual();
             }
 
@@ -1645,6 +1657,9 @@ namespace GameOverlayMonitor
             rb.Children.Add(Btn("▲ Выше", (s, e) => MoveItem(-1)));
             rb.Children.Add(Btn("▼ Ниже", (s, e) => MoveItem(1)));
             rb.Children.Add(Btn("Цвет значения…", (s, e) => ItemColor()));
+            var useNormalColor = Btn("Как у нормы", (s, e) => UseNormalFrameTimeColor());
+            useNormalColor.Visibility = Visibility.Collapsed;
+            rb.Children.Add(useNormalColor);
             DockPanel.SetDock(rb, Dock.Bottom); right.Children.Add(rb);
             right.Children.Add(_items);
             Grid.SetColumn(right, 2);
@@ -1665,6 +1680,8 @@ namespace GameOverlayMonitor
             _alpha.ValueChanged += (s, e) => { if (_loading) return; S.BackgroundAlpha = (int)_alpha.Value; Apply(); };
             _logoH.ValueChanged += (s, e) => { if (_loading) return; S.LogoHeight = _logoH.Value; Apply(); };
             _sections.SelectionChanged += (s, e) => FillItems();
+            _items.SelectionChanged += (s, e) => useNormalColor.Visibility =
+                CurrentItem?.Id == Settings.FrameTimeId ? Visibility.Visible : Visibility.Collapsed;
 
             LoadControls();
             _sections.SelectedIndex = 0;
@@ -1740,6 +1757,8 @@ namespace GameOverlayMonitor
         }
 
         SectionCfg? CurrentSection => _sections.SelectedIndex >= 0 && _sections.SelectedIndex < S.Sections.Count ? S.Sections[_sections.SelectedIndex] : null;
+        ItemCfg? CurrentItem => CurrentSection is { } section && _items.SelectedIndex >= 0 && _items.SelectedIndex < section.Items.Count
+            ? section.Items[_items.SelectedIndex] : null;
 
         void FillItems(int select = 0)
         {
@@ -1755,7 +1774,7 @@ namespace GameOverlayMonitor
                 cb.Click += (s, e) => { ic.Visible = cb.IsChecked == true; Apply(); };
                 var p = new StackPanel { Orientation = Orientation.Horizontal };
                 p.Children.Add(cb);
-                p.Children.Add(Swatch(ic.Color));
+                p.Children.Add(Swatch(Settings.ItemColor(ic)));
                 p.Children.Add(new TextBlock { Text = Settings.Names[ic.Id], VerticalAlignment = VerticalAlignment.Center });
                 _items.Items.Add(new ListBoxItem { Content = p, Padding = new Thickness(4, 3, 4, 3) });
             }
@@ -1792,11 +1811,17 @@ namespace GameOverlayMonitor
 
         void ItemColor()
         {
-            var sec = CurrentSection;
-            int i = _items.SelectedIndex;
-            if (sec == null || i < 0 || i >= sec.Items.Count || PickColor(sec.Items[i].Color) is not string c) return;
-            sec.Items[i].Color = c;
-            FillItems(i);
+            if (CurrentItem is not { } item || PickColor(Settings.ItemColor(item)) is not string color) return;
+            item.Color = color;
+            FillItems(_items.SelectedIndex);
+            Apply();
+        }
+
+        void UseNormalFrameTimeColor()
+        {
+            if (CurrentItem is not { Id: Settings.FrameTimeId } item) return;
+            item.Color = Settings.NormalColor;
+            FillItems(_items.SelectedIndex);
             Apply();
         }
 

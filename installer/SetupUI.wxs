@@ -2,6 +2,12 @@
   <Fragment>
     <Binary Id="OverclockArtwork" SourceFile="$(var.SetupArtwork)" />
     <UIRef Id="WixUI_Common" />
+    <Property Id="PAWNIO_INSTALLED">
+      <RegistrySearch Id="PawnIoService" Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\PawnIO"
+                      Name="ImagePath" Type="raw" Bitness="always64" />
+    </Property>
+    <CustomAction Id="LaunchPawnIoSetup" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec"
+                  Execute="immediate" Impersonate="yes" Return="ignore" />
     <UI Id="GameOverlayMonitorSetupUI">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
       <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
@@ -11,13 +17,16 @@
       <Dialog Id="OverclockWelcome" Width="370" Height="270" Title="[ProductName] Setup">
         <Control Id="Artwork" Type="Bitmap" X="12" Y="32" Width="170" Height="170" Text="OverclockArtwork" />
         <Control Id="Heading" Type="Text" X="196" Y="64" Width="162" Height="44"
-                 Text="{\WixUI_Font_Bigger}GameOverlayMonitor [ProductVersion]" />
+                 Text="{\WixUI_Font_Bigger}[ProductName] [ProductVersion]" />
         <Control Id="Description" Type="Text" X="196" Y="113" Width="162" Height="50"
-                 Text="Click Install to set up GameOverlayMonitor. You can then open it from the Start menu." />
+                 Text="Click Install. You can then open the app from the Start menu." />
+        <Control Id="CreateDesktopShortcut" Type="CheckBox" X="196" Y="179" Width="162" Height="25"
+                 Property="CREATE_DESKTOP_SHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
         <Control Id="Separator" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Install" Type="PushButton" X="223" Y="243" Width="71" Height="17"
                  Default="yes" ElevationShield="yes" Text="Install">
-          <Publish Event="EndDialog" Value="Return" />
+          <Publish Event="AddLocal" Value="DesktopShortcutFeature" Condition="CREATE_DESKTOP_SHORTCUT = 1" Order="1" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
@@ -30,10 +39,30 @@
       <DialogRef Id="MsiRMFilesInUse" />
       <DialogRef Id="UserExit" />
       <DialogRef Id="ProgressDlg" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" />
+      <Dialog Id="OverclockComplete" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Heading" Type="Text" X="20" Y="22" Width="330" Height="30"
+                 Text="{\WixUI_Font_Bigger}[ProductName] — Setup completed" />
+        <Control Id="Description" Type="Text" X="20" Y="65" Width="330" Height="30"
+                 Text="Click Finish to close Setup. You can open the app from the Start menu." />
+        <Control Id="InstallPawnIo" Type="CheckBox" X="20" Y="111" Width="330" Height="18"
+                 Property="INSTALL_PAWNIO" CheckBoxValue="1" Hidden="yes" ShowCondition="NOT PAWNIO_INSTALLED AND NOT Installed"
+                 Text="Install PawnIO (optional CPU temperature and power monitoring)" />
+        <Control Id="PawnIoNote" Type="Text" X="31" Y="134" Width="319" Height="45"
+                 Hidden="yes" ShowCondition="NOT PAWNIO_INSTALLED AND NOT Installed"
+                 Text="Requires internet. Downloads and opens the official PawnIO installer when you click Finish." />
+        <Control Id="Separator" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="Finish">
+          <Publish Property="WixShellExecTarget" Value="[INSTALLFOLDER]Install PawnIO.lnk"
+                   Condition="INSTALL_PAWNIO = 1 AND NOT PAWNIO_INSTALLED AND NOT Installed" Order="1" />
+          <Publish Event="DoAction" Value="LaunchPawnIoSetup"
+                   Condition="INSTALL_PAWNIO = 1 AND NOT PAWNIO_INSTALLED AND NOT Installed" Order="2" />
+          <Publish Event="EndDialog" Value="Return" Order="3" />
+        </Control>
+      </Dialog>
 
       <InstallUISequence>
         <Show Dialog="OverclockWelcome" Before="ProgressDlg" Condition="NOT Installed" />
+        <Show Dialog="OverclockComplete" OnExit="success" />
       </InstallUISequence>
     </UI>
   </Fragment>

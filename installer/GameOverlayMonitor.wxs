@@ -1,5 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="GameOverlayMonitor" Manufacturer="GameOverlayMonitor"
+  <?define EnglishName = "Game overlay monitor"?>
+  <?define RussianName = "Игровой оверлей мониторинга"?>
+  <Package Name="$(var.EnglishName)" Manufacturer="GameOverlayMonitor" Codepage="65001"
            Version="$(var.AppVersion)" UpgradeCode="04EB36D6-785F-4F91-8BAC-BF5EB58F36C8"
            Scope="perMachine">
     <MajorUpgrade Schedule="afterInstallInitialize"
@@ -7,21 +9,58 @@
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="AppIcon" SourceFile="$(var.AppIcon)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <SetProperty Id="ProductName" Value="$(var.RussianName)" After="AppSearch" Sequence="both"
+                 Condition="UserLanguageID = 1049" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" Sequence="execute" />
     <UIRef Id="GameOverlayMonitorSetupUI" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="GameOverlayMonitor">
         <Component Id="GameOverlayMonitorExe" Guid="11ABCBC7-8E0C-46CD-9860-6331284B0B06">
           <File Id="GameOverlayMonitorExeFile" Source="$(var.AppExe)" KeyPath="yes">
-            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="GameOverlayMonitor"
-                      Advertise="yes" Icon="AppIcon" />
+            <Shortcut Id="PawnIoLauncher" Directory="INSTALLFOLDER" Name="Install PawnIO"
+                      Arguments="--install-pawnio" Advertise="no" />
           </File>
         </Component>
       </Directory>
     </StandardDirectory>
 
-    <Feature Id="Application" Title="GameOverlayMonitor">
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcutEn" Guid="EB8FC0D0-1946-4D62-B7B4-8FD214B04D93" Condition="UserLanguageID &lt;&gt; 1049">
+        <Shortcut Id="StartMenuEn" Name="$(var.EnglishName)" Target="[#GameOverlayMonitorExeFile]"
+                  WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="StartMenuEn" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenuShortcutRu" Guid="D755B93C-08ED-4FBC-BB07-059387A3B66F" Condition="UserLanguageID = 1049">
+        <Shortcut Id="StartMenuRu" Name="$(var.RussianName)" Target="[#GameOverlayMonitorExeFile]"
+                  WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="StartMenuRu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcutComponent" Guid="CB929B78-9EA0-452A-9B33-A72A4720A449" Condition="UserLanguageID &lt;&gt; 1049">
+        <Shortcut Id="DesktopShortcut" Name="$(var.EnglishName)" Target="[#GameOverlayMonitorExeFile]"
+                  WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="DesktopShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="DesktopShortcutRu" Guid="A2926799-6333-4E4F-B09C-33843266CF52" Condition="UserLanguageID = 1049">
+        <Shortcut Id="DesktopRu" Name="$(var.RussianName)" Target="[#GameOverlayMonitorExeFile]"
+                  WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        <RegistryValue Root="HKLM" Key="Software\GameOverlayMonitor" Name="DesktopShortcutRu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Application" Title="$(var.EnglishName)">
       <ComponentRef Id="GameOverlayMonitorExe" />
+      <ComponentRef Id="StartMenuShortcutEn" />
+      <ComponentRef Id="StartMenuShortcutRu" />
+      <Feature Id="DesktopShortcutFeature" Title="Desktop shortcut" Level="2">
+        <ComponentRef Id="DesktopShortcutComponent" />
+        <ComponentRef Id="DesktopShortcutRu" />
+      </Feature>
     </Feature>
   </Package>
 </Wix>

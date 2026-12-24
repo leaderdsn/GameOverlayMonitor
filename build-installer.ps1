@@ -17,9 +17,12 @@ try {
 
     dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw 'Could not restore WiX.' }
-    $uiExtension = 'WixToolset.UI.wixext/5.0.2'
-    dotnet tool run wix extension add $uiExtension
-    if ($LASTEXITCODE -ne 0) { throw 'Could not restore the WiX UI extension.' }
+    $extensions = @('WixToolset.UI.wixext/5.0.2', 'WixToolset.Util.wixext/5.0.2')
+    foreach ($extension in $extensions) {
+        dotnet tool run wix extension add $extension
+        if ($LASTEXITCODE -ne 0) { throw "Could not restore $extension." }
+    }
+    $extensionArgs = foreach ($extension in $extensions) { '-ext'; $extension }
 
     $publish = Join-Path $PSScriptRoot 'publish'
     dotnet publish $project -c Release -o $publish
@@ -31,7 +34,7 @@ try {
     $app = Join-Path $publish 'GameOverlayMonitor.exe'
     $icon = Join-Path $PSScriptRoot 'app.ico'
     $artwork = Join-Path $PSScriptRoot 'installer/overclock.bmp'
-    dotnet tool run wix build 'installer/GameOverlayMonitor.wxs' 'installer/SetupUI.wxs' -arch x64 -ext $uiExtension `
+    dotnet tool run wix build 'installer/GameOverlayMonitor.wxs' 'installer/SetupUI.wxs' -arch x64 @extensionArgs `
         -d "AppVersion=$version" -d "AppExe=$app" -d "AppIcon=$icon" -d "SetupArtwork=$artwork" -o $msi
     if ($LASTEXITCODE -ne 0) { throw 'MSI build failed.' }
     "Installer: $msi"
