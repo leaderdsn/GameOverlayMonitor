@@ -1,0 +1,41 @@
+param([string] $ExpectedTag)
+
+$ErrorActionPreference = 'Stop'
+Push-Location $PSScriptRoot
+try {
+    $project = 'GameOverlayMonitor.csproj'
+    $version = dotnet msbuild $project -nologo -getProperty:Version
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the app version.' }
+    if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or
+        [version]$version -gt [version]'255.255.65535' -or
+        ([version]$version).Minor -gt 255 -or ([version]$version).Build -gt 65535) {
+        throw "Version '$version' must be an MSI-compatible major.minor.patch."
+    }
+    if ($ExpectedTag -and $ExpectedTag -cne "v$version") {
+        throw "Release tag '$ExpectedTag' does not match app version v$version."
+    }
+
+    dotnet tool restore
+    if ($LASTEXITCODE -ne 0) { throw 'Could not restore WiX.' }
+    $uiExtension = 'WixToolset.UI.wixext/5.0.2'
+    dotnet tool run wix extension add $uiExtension
+    if ($LASTEXITCODE -ne 0) { throw 'Could not restore the WiX UI extension.' }
+
+    $publish = Join-Path $PSScriptRoot 'publish'
+    dotnet publish $project -c Release -o $publish
+    if ($LASTEXITCODE -ne 0) { throw 'App publish failed.' }
+
+    $dist = Join-Path $PSScriptRoot 'dist'
+    New-Item -ItemType Directory -Force -Path $dist | Out-Null
+    $msi = Join-Path $dist "GameOverlayMonitor-$version-win-x64.msi"
+    $app = Join-Path $publish 'GameOverlayMonitor.exe'
+    $icon = Join-Path $PSScriptRoot 'app.ico'
+    $artwork = Join-Path $PSScriptRoot 'installer/overclock.bmp'
+    dotnet tool run wix build 'installer/GameOverlayMonitor.wxs' 'installer/SetupUI.wxs' -arch x64 -ext $uiExtension `
+        -d "AppVersion=$version" -d "AppExe=$app" -d "AppIcon=$icon" -d "SetupArtwork=$artwork" -o $msi
+    if ($LASTEXITCODE -ne 0) { throw 'MSI build failed.' }
+    "Installer: $msi"
+}
+finally {
+    Pop-Location
+}

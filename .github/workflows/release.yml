@@ -1,0 +1,31 @@
+name: Build release installer
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build MSI
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: ./build-installer.ps1 -ExpectedTag $env:RELEASE_TAG
+      - name: Attach MSI to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $msi = "dist/GameOverlayMonitor-$($env:RELEASE_TAG.Substring(1))-win-x64.msi"
+          gh release upload $env:RELEASE_TAG $msi --repo $env:GITHUB_REPOSITORY

@@ -96,10 +96,15 @@ namespace GameOverlayMonitor
 
     static class Log
     {
-        static readonly string PathFile = System.IO.Path.Combine(AppContext.BaseDirectory, "overlay_errors.log");
+        static readonly string PathFile = System.IO.Path.Combine(Settings.Dir, "overlay_errors.log");
         public static void Write(object msg)
         {
-            try { File.AppendAllText(PathFile, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {msg}{Environment.NewLine}"); } catch { }
+            try
+            {
+                Directory.CreateDirectory(Settings.Dir);
+                File.AppendAllText(PathFile, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {msg}{Environment.NewLine}");
+            }
+            catch { }
         }
     }
 
@@ -451,6 +456,37 @@ namespace GameOverlayMonitor
         public double Fps, Avg, Low1, Low01, FrameMs;
     }
 
+    sealed class FrameTimeHistory
+    {
+        public const int WindowSeconds = 10;
+        const int BucketMs = 50;
+        public const int BucketCount = WindowSeconds * 1000 / BucketMs;
+        readonly (long slot, double peak)[] _buckets = new (long, double)[BucketCount];
+
+        public void Clear() => Array.Clear(_buckets);
+
+        // Берём максимум, чтобы отдельный медленный кадр не пропал при обновлении оверлея.
+        public void Add(double timeMs, double frameMs)
+        {
+            if (frameMs <= 0 || frameMs > WindowSeconds * 1000) return;
+            long slot = (long)(timeMs / BucketMs);
+            if (slot < 0) return;
+            ref var bucket = ref _buckets[(int)(slot % BucketCount)];
+            if (bucket.slot < slot || (bucket.slot == slot && bucket.peak < frameMs))
+                bucket = (slot, frameMs);
+        }
+
+        public void CopyTo(double endMs, double[] samples)
+        {
+            long slot = (long)(endMs / BucketMs);
+            for (int i = BucketCount - 1; i >= 0 && slot >= 0; i--, slot--)
+            {
+                var bucket = _buckets[(int)(slot % BucketCount)];
+                if (bucket.slot == slot) samples[i] = bucket.peak;
+            }
+        }
+    }
+
     sealed class FpsCounter : IDisposable
     {
         static readonly Guid DXGI = new Guid("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");
@@ -461,6 +497,7 @@ namespace GameOverlayMonitor
             public bool Dxgi;                                   // процесс шлёт DXGI — события D3D9 игнорируем
             public double LastT = -1;
             public readonly Queue<(double t, double dt)> Hist = new(); // интервалы между кадрами за Config.FpsHistorySec
+            public readonly FrameTimeHistory FrameTimes = new();
             public long LastSeen;
         }
 
@@ -498,13 +535,14 @@ namespace GameOverlayMonitor
             lock (_lock)
             {
                 if (!_procs.TryGetValue(pid, out var f)) _procs[pid] = f = new Frames();
-                if (isDxgi && !f.Dxgi) { f.Dxgi = true; f.Hist.Clear(); f.LastT = -1; }
+                if (isDxgi && !f.Dxgi) { f.Dxgi = true; f.Hist.Clear(); f.FrameTimes.Clear(); f.LastT = -1; }
                 else if (!isDxgi && f.Dxgi) return;
 
                 if (f.LastT >= 0)
                 {
                     double dt = t - f.LastT;
                     if (dt > 0 && dt < 1000) f.Hist.Enqueue((t, dt));
+                    f.FrameTimes.Add(t, dt);
                 }
                 f.LastT = t;
                 double keep = Config.FpsHistorySec * 1000.0;
@@ -519,6 +557,18 @@ namespace GameOverlayMonitor
             lock (_lock)
                 return _procs.TryGetValue(pid, out var f) && f.Hist.Count >= 10
                        && Environment.TickCount64 - f.LastSeen < 2500;
+        }
+
+        public void CopyFrameTimes(int pid, double[] samples)
+        {
+            Array.Clear(samples);
+            lock (_lock)
+            {
+                if (!_procs.TryGetValue(pid, out var f) || f.LastT < 0) return;
+                long ageMs = Environment.TickCount64 - f.LastSeen;
+                if (ageMs < FrameTimeHistory.WindowSeconds * 1000)
+                    f.FrameTimes.CopyTo(f.LastT + ageMs, samples);
+            }
         }
 
         public FpsInfo? Get(int pid)
@@ -695,6 +745,7 @@ namespace GameOverlayMonitor
             ["cpu.load"] = "Загрузка", ["cpu.temp"] = "Температура", ["cpu.clock"] = "Частота", ["cpu.power"] = "Потребление",
             ["ram.used"] = "Использовано", ["ram.load"] = "Загрузка", ["ram.speed"] = "Скорость",
             ["fps.value"] = "FPS (крупно)", ["fps.stats"] = "AVG / 1% Low / 0.1% Low / время кадра", ["fps.window"] = "Окно игры",
+            ["fps.frametime"] = "График Frametime",
         };
 
         public static OverlaySettings Defaults()
@@ -708,7 +759,7 @@ namespace GameOverlayMonitor
                     new SectionCfg { Id = "gpu", Color = "#5FD93A", Items = { I("gpu.load", "#3BFF5A"), I("gpu.temp"), I("gpu.clock"), I("gpu.mem"), I("gpu.power"), I("gpu.vram") } },
                     new SectionCfg { Id = "cpu", Color = "#3FA2FF", Items = { I("cpu.load", "#FF6E8E"), I("cpu.temp"), I("cpu.clock"), I("cpu.power") } },
                     new SectionCfg { Id = "ram", Color = "#B9A0FF", Items = { I("ram.used"), I("ram.load"), I("ram.speed") } },
-                    new SectionCfg { Id = "fps", Color = "#FFFFFF", Items = { I("fps.value", "#FFA21F"), I("fps.stats"), I("fps.window") } },
+                    new SectionCfg { Id = "fps", Color = "#FFFFFF", Items = { I("fps.value", "#FFA21F"), I("fps.stats"), I("fps.window"), I("fps.frametime", "#FFA21F") } },
                 }
             };
         }
@@ -777,6 +828,39 @@ namespace GameOverlayMonitor
         }
     }
 
+    sealed class FrameTimeGraph : FrameworkElement
+    {
+        public const int ScaleMs = 50;
+        const double GuideMs = 1000.0 / 60;
+        readonly Brush _barBrush;
+        readonly Pen _guide;
+        public readonly double[] Samples = new double[FrameTimeHistory.BucketCount];
+
+        public FrameTimeGraph(Brush barBrush, Brush guideBrush)
+        {
+            _barBrush = barBrush;
+            _guide = new Pen(guideBrush, 1) { DashStyle = DashStyles.Dash };
+            _guide.Freeze();
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            double width = ActualWidth, height = ActualHeight;
+            if (width <= 0 || height <= 0) return;
+            double step = width / Samples.Length;
+            double barWidth = Math.Min(width, Math.Max(1, step - 0.25));
+            for (int i = 0; i < Samples.Length; i++)
+            {
+                if (Samples[i] <= 0) continue;
+                double h = height * Math.Min(1, Samples[i] / ScaleMs);
+                double x = Math.Min(i * step, width - barWidth);
+                dc.DrawRectangle(_barBrush, null, new Rect(x, height - h, barWidth, h));
+            }
+            double guideY = height * (1 - GuideMs / ScaleMs);
+            dc.DrawLine(_guide, new Point(0, guideY), new Point(width, guideY));
+        }
+    }
+
     // ---------------------- Окно-оверлей ----------------------
     sealed class OverlayWindow : Window
     {
@@ -820,6 +904,7 @@ namespace GameOverlayMonitor
         readonly Dictionary<string, TextBlock> _values = new();
         readonly Dictionary<string, Brush> _valueBrush = new();
         TextBlock? _gpuName, _cpuName, _cpuHint;
+        FrameTimeGraph? _frameTimeGraph;
 
         public OverlayWindow()
         {
@@ -884,6 +969,7 @@ namespace GameOverlayMonitor
             _values.Clear();
             _valueBrush.Clear();
             _gpuName = _cpuName = _cpuHint = null;
+            _frameTimeGraph = null;
 
             FontSize = S.FontSize;
             Green = Settings.BrushOf(S.ColorGood);
@@ -924,6 +1010,7 @@ namespace GameOverlayMonitor
                 foreach (var it in items)
                 {
                     if (it.Id == "fps.value") FpsRow(color);
+                    else if (it.Id == "fps.frametime") BuildFrameTimeRow(color);
                     else if (it.Id is "fps.stats" or "fps.window") SmallLine(it.Id);
                     else _values[it.Id] = Row(Settings.Names[it.Id], color);
                 }
@@ -1014,6 +1101,35 @@ namespace GameOverlayMonitor
             var tb = new TextBlock { FontSize = S.FontSize * 0.8, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, Foreground = _valueBrush[id] };
             _panel.Children.Add(tb);
             _values[id] = tb;
+        }
+
+        void BuildFrameTimeRow(Brush labelColor)
+        {
+            const string id = "fps.frametime";
+            var header = TwoColumns();
+            header.Margin = new Thickness(0, 5, 0, 2);
+            var caption = new TextBlock
+            {
+                Text = $"Frametime · {FrameTimeHistory.WindowSeconds} с",
+                TextTrimming = TextTrimming.CharacterEllipsis, FontSize = S.FontSize * 0.8, Foreground = labelColor
+            };
+            var peak = new TextBlock { FontSize = caption.FontSize, Margin = new Thickness(4, 0, 0, 0) };
+            Grid.SetColumn(peak, 1);
+            header.Children.Add(caption);
+            header.Children.Add(peak);
+            _panel.Children.Add(header);
+            _values[id] = peak;
+
+            _frameTimeGraph = new FrameTimeGraph(_valueBrush[id], HintColor) { Height = 52 };
+            _panel.Children.Add(new Border
+            {
+                BorderBrush = SeparatorBrush, BorderThickness = new Thickness(1), Child = _frameTimeGraph
+            });
+            _panel.Children.Add(new TextBlock
+            {
+                Text = $"0–{FrameTimeGraph.ScaleMs} мс · пунктир: 16,7 мс",
+                FontSize = S.FontSize * 0.7, Foreground = HintColor, TextTrimming = TextTrimming.CharacterEllipsis
+            });
         }
 
         static Grid TwoColumns()
@@ -1236,6 +1352,14 @@ namespace GameOverlayMonitor
                 SetText("fps.stats", "AVG: —   1% Low: —   0.1% Low: —   FT: —");
             }
             SetText("fps.window", "Окно: " + (_gameExe != "" ? _gameExe : "—"));
+            if (_frameTimeGraph != null)
+            {
+                int graphPid = _gameHwnd != IntPtr.Zero && !Native.IsIconic(_gameHwnd) ? _gamePid : 0;
+                _fps.CopyFrameTimes(graphPid, _frameTimeGraph.Samples);
+                double peak = _frameTimeGraph.Samples.Max();
+                SetText("fps.frametime", peak > 0 ? $"Пик: {peak.ToString("F1", Ru)} мс" : "Пик: —");
+                _frameTimeGraph.InvalidateVisual();
+            }
 
             if (S.Compact)
             {
@@ -1400,7 +1524,7 @@ namespace GameOverlayMonitor
         {
             _overlay = overlay;
             _backup = Settings.Clone(S);
-            Title = "Настройки оверлея";
+            Title = $"Настройки оверлея — GameOverlayMonitor {typeof(Program).Assembly.GetName().Version!.ToString(3)}";
             Width = 780; Height = 720; MinWidth = 660; MinHeight = 600;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             FontSize = 13;

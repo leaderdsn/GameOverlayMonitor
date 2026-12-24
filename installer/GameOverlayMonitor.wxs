@@ -1,0 +1,27 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="GameOverlayMonitor" Manufacturer="GameOverlayMonitor"
+           Version="$(var.AppVersion)" UpgradeCode="04EB36D6-785F-4F91-8BAC-BF5EB58F36C8"
+           Scope="perMachine">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of GameOverlayMonitor is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <UIRef Id="GameOverlayMonitorSetupUI" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="GameOverlayMonitor">
+        <Component Id="GameOverlayMonitorExe" Guid="11ABCBC7-8E0C-46CD-9860-6331284B0B06">
+          <File Id="GameOverlayMonitorExeFile" Source="$(var.AppExe)" KeyPath="yes">
+            <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="GameOverlayMonitor"
+                      Advertise="yes" Icon="AppIcon" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Application" Title="GameOverlayMonitor">
+      <ComponentRef Id="GameOverlayMonitorExe" />
+    </Feature>
+  </Package>
+</Wix>

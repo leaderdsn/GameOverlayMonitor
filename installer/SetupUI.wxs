@@ -1,0 +1,40 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <Binary Id="OverclockArtwork" SourceFile="$(var.SetupArtwork)" />
+    <UIRef Id="WixUI_Common" />
+    <UI Id="GameOverlayMonitorSetupUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <Dialog Id="OverclockWelcome" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Artwork" Type="Bitmap" X="12" Y="32" Width="170" Height="170" Text="OverclockArtwork" />
+        <Control Id="Heading" Type="Text" X="196" Y="64" Width="162" Height="44"
+                 Text="{\WixUI_Font_Bigger}GameOverlayMonitor [ProductVersion]" />
+        <Control Id="Description" Type="Text" X="196" Y="113" Width="162" Height="50"
+                 Text="Click Install to set up GameOverlayMonitor. You can then open it from the Start menu." />
+        <Control Id="Separator" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Install" Type="PushButton" X="223" Y="243" Width="71" Height="17"
+                 Default="yes" ElevationShield="yes" Text="Install">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="ProgressDlg" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" />
+
+      <InstallUISequence>
+        <Show Dialog="OverclockWelcome" Before="ProgressDlg" Condition="NOT Installed" />
+      </InstallUISequence>
+    </UI>
+  </Fragment>
+</Wix>

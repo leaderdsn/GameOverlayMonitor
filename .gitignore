@@ -1,6 +1,8 @@
 bin/
 obj/
 publish/
+/dist/
+/.wix/
 graft/
 .vs/
 *.user
